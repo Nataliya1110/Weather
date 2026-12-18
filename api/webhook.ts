@@ -25,7 +25,7 @@ const weatherText = async (city: string): Promise<string> => {
     "Зараз: "+Math.round(c.temperature_2m)+"°C, "+(names[c.weather_code]||"поточні умови")+"\n"+
     "Відчувається як: "+Math.round(c.apparent_temperature)+"°C\n"+
     "Вітер: "+Math.round(c.wind_speed_10m)+" км/год · Вологість: "+c.relative_humidity_2m+"% · Опади: "+c.precipitation+" мм\n\n"+
-    "📅 Прогноз на 7 днів:\n"+lines.join("\n");
+    "📅 Сьогодні та завтра:\n"+lines.join("\n");
 };
 const cityKeyboard = {
   keyboard: [
