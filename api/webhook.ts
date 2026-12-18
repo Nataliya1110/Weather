@@ -10,15 +10,16 @@ const weatherText = async (city: string): Promise<string> => {
   url.search = new URLSearchParams({
     latitude: String(place.latitude), longitude: String(place.longitude),
     current: "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
-    daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-    timezone: "auto", forecast_days: "7"
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+    timezone: "auto", forecast_days: "2"
   }).toString();
   const res = await fetch(url); const w = await res.json();
   const names: Record<number,string> = {0:"Ясно",1:"Переважно ясно",2:"Мінлива хмарність",3:"Хмарно",45:"Туман",51:"Мряка",61:"Невеликий дощ",63:"Дощ",65:"Сильний дощ",71:"Сніг",73:"Сніг",75:"Сильний сніг",80:"Зливи",95:"Гроза"};
   const c = w.current;
   const lines = (w.daily.time as string[]).map((date: string,i: number) => {
-    const day = new Date(date+"T12:00:00").toLocaleDateString("uk-UA",{weekday:"short",day:"numeric",month:"short"});
-    return day+": "+Math.round(w.daily.temperature_2m_max[i])+"° / "+Math.round(w.daily.temperature_2m_min[i])+"°, опади "+Math.round(w.daily.precipitation_probability_max[i]||0)+"%";
+    const day = i === 0 ? "Сьогодні" : "Завтра";
+    const condition = names[w.daily.weather_code[i]] || "мінлива погода";
+    return day+" ("+new Date(date+"T12:00:00").toLocaleDateString("uk-UA",{day:"numeric",month:"long"})+"): "+condition+", "+Math.round(w.daily.temperature_2m_min[i])+"°…"+Math.round(w.daily.temperature_2m_max[i])+"°C, опади "+Math.round(w.daily.precipitation_probability_max[i]||0)+"%";
   });
   return "🌤 Погода: "+place.name+(place.admin1?", "+place.admin1:"")+"\n"+
     "Зараз: "+Math.round(c.temperature_2m)+"°C, "+(names[c.weather_code]||"поточні умови")+"\n"+
@@ -26,10 +27,19 @@ const weatherText = async (city: string): Promise<string> => {
     "Вітер: "+Math.round(c.wind_speed_10m)+" км/год · Вологість: "+c.relative_humidity_2m+"% · Опади: "+c.precipitation+" мм\n\n"+
     "📅 Прогноз на 7 днів:\n"+lines.join("\n");
 };
+const cityKeyboard = {
+  keyboard: [
+    [{ text: "Одеса" }, { text: "Київ" }],
+    [{ text: "Дніпро" }, { text: "Ужгород" }],
+    [{ text: "Харків" }]
+  ],
+  resize_keyboard: true,
+  is_persistent: true
+};
 async function sendMessage(token: string, chatId: number, text: string) {
   await fetch("https://api.telegram.org/bot"+token+"/sendMessage", {
     method:"POST", headers:{"content-type":"application/json"},
-    body:JSON.stringify({chat_id:chatId,text,disable_web_page_preview:true})
+    body:JSON.stringify({chat_id:chatId,text,disable_web_page_preview:true,reply_markup:cityKeyboard})
   });
 }
 export default async function handler(req: any, res: any) {
@@ -41,7 +51,7 @@ export default async function handler(req: any, res: any) {
   if (!message?.chat?.id || !message.text) return res.status(200).json({ ok: true });
   const text = message.text.trim();
   if (text === "/start" || text === "/help") {
-    await sendMessage(token, message.chat.id, "Вітаю! ☀️ Я бот «Погода України».\n\nНадішліть назву будь-якого міста України — і я покажу погоду зараз та прогноз на 7 днів.\n\nНаприклад: Київ, Одеса, Львів, Буковель.");
+    await sendMessage(token, message.chat.id, "Вітаю! ☀️ Оберіть місто на кнопках нижче — і я надішлю погоду зараз та прогноз на завтра.\n\nТакож можна написати назву міста вручну.");
   } else {
     try { await sendMessage(token, message.chat.id, await weatherText(text)); }
     catch { await sendMessage(token, message.chat.id, "Не вдалося отримати прогноз. Спробуйте трохи пізніше."); }
