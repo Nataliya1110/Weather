@@ -27,6 +27,47 @@ const weatherText = async (city: string): Promise<string> => {
     "Вітер: "+Math.round(c.wind_speed_10m)+" км/год · Вологість: "+c.relative_humidity_2m+"% · Опади: "+c.precipitation+" мм\n\n"+
     "📅 Сьогодні та завтра:\n"+lines.join("\n");
 };
+async function createAiWeatherMessage(city: string, forecast: string): Promise<string> {
+  const apiKey = process.env.APPKILO_KEY;
+  if (!apiKey) throw new Error("APPKILO_KEY is not configured");
+
+  const prompt = "Місто: " + city + "\nФактичний прогноз:\n" + forecast +
+    "\n\nСтвори українською короткий, красивий і щоразу новий супровід до прогнозу для Telegram." +
+    "\nПоверни рівно три окремі розділи:" +
+    "\n🧣 ПОРАДА ЗА ПОГОДОЮ — 1-2 речення з конкретною, доречною, іноді кумедною порадою (шапка, парасоля, прогулянка або затишний вечір). Орієнтуйся на фактичну погоду; не радь сидіти вдома без причини." +
+    "\n💛 ПОБАЖАННЯ ДНЯ — 1-2 теплі речення з новим, щирим і ненав'язливим компліментом адресату." +
+    "\n🔮 ПЕРЕДБАЧЕННЯ НА ДЕНЬ — 1-2 речення легкого позитивного розважального передбачення, не видавай його за факт." +
+    "\nЗмінюй образи та формулювання, не повторюй шаблони. Доречні емодзі. Не вигадуй погодних фактів і не повторюй сам прогноз. Без вступу. Загалом до 500 символів.";
+
+  const response = await fetch("https://ai-gateway.kilo.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + apiKey,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model: "kilo-auto/free",
+      messages: [
+        { role: "system", content: "Ти — доброзичливий українськомовний автор коротких щоденних повідомлень про погоду. Пиши природно, образно, без повторів і без вигаданих погодних фактів." },
+        { role: "user", content: prompt }
+      ],
+      temperature: 1.15,
+      max_tokens: 260,
+      stream: false
+    }),
+    signal: AbortSignal.timeout(8000)
+  });
+
+  if (!response.ok) {
+    const details = await response.text();
+    throw new Error("Kilo AI request failed (" + response.status + "): " + details.slice(0, 250));
+  }
+  const data = await response.json();
+  const generated = data.choices?.[0]?.message?.content?.trim();
+  if (!generated) throw new Error("Kilo AI returned an empty response");
+  return generated;
+}
+
 const cityKeyboard = {
   keyboard: [
     [{ text: "Одеса" }, { text: "Київ" }],
@@ -58,8 +99,24 @@ export default async function handler(req: any, res: any) {
   if (text === "/start" || text === "/help") {
     await sendMessage(token, message.chat.id, "Вітаю! ☀️ Оберіть місто на кнопках нижче — і я надішлю погоду зараз та прогноз на завтра.\n\nТакож можна написати назву міста вручну.");
   } else {
-    try { await sendMessage(token, message.chat.id, await weatherText(text)); }
-    catch { await sendMessage(token, message.chat.id, "Не вдалося отримати прогноз. Спробуйте трохи пізніше."); }
+    try {
+      const forecast = await weatherText(text);
+      if (forecast.startsWith("Не знайшла місто")) {
+        await sendMessage(token, message.chat.id, forecast);
+      } else {
+        let aiMessage: string;
+        try {
+          aiMessage = await createAiWeatherMessage(text, forecast);
+        } catch (error) {
+          console.error("Kilo AI generation failed:", error);
+          aiMessage = "✨ ПОРАДА ДНЯ\nОберіть одяг за відчуттями та подбайте про свій комфорт.\n\n💛 ПОБАЖАННЯ ДНЯ\nНехай ваша усмішка сьогодні додає світла всім навколо!\n\n🔮 ПЕРЕДБАЧЕННЯ НА ДЕНЬ\nНа вас чекає маленька приємність — будьте відкриті до несподіванок.";
+        }
+        await sendMessage(token, message.chat.id, forecast + "\n\n" + aiMessage);
+      }
+    } catch (error) {
+      console.error("Weather request failed:", error);
+      await sendMessage(token, message.chat.id, "Не вдалося отримати прогноз. Спробуйте трохи пізніше.");
+    }
   }
   return res.status(200).json({ ok: true });
 }
