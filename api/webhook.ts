@@ -45,7 +45,12 @@ async function sendMessage(token: string, chatId: number, text: string) {
 export default async function handler(req: any, res: any) {
   if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (!token) return res.status(500).send("Bot token is not configured");
+  const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (!token || !secret) return res.status(500).send("Bot token or webhook secret is not configured");
+  const suppliedSecret = req.headers["x-telegram-bot-api-secret-token"];
+  if (typeof suppliedSecret !== "string" || suppliedSecret !== secret) {
+    return res.status(401).send("Unauthorized");
+  }
   const update = req.body as TelegramUpdate;
   const message = update?.message;
   if (!message?.chat?.id || !message.text) return res.status(200).json({ ok: true });
