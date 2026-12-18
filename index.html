@@ -13,7 +13,7 @@
     h1{font-size:clamp(36px,7vw,64px);line-height:1.02;margin:34px 0 12px}.sub{color:#b8cbd8;font-size:17px;margin:0 0 30px}
     .search{display:flex;gap:10px;max-width:640px}.search input{flex:1;min-width:0;padding:17px 18px;border:1px solid #477087;border-radius:16px;background:#102d42;color:white;font-size:16px;outline:none}.search button{border:0;border-radius:16px;padding:0 24px;background:#b7e3f3;color:#092033;font-weight:700;font-size:15px;cursor:pointer}
     .panel{margin-top:24px;padding:26px;border:1px solid #34576b;border-radius:24px;background:#102a3dcf;backdrop-filter:blur(12px);min-height:150px}.muted{color:#abc1cf}.current{display:flex;justify-content:space-between;align-items:center;gap:20px}.temp{font-size:64px;font-weight:750;letter-spacing:-.06em}.desc{font-size:20px}.stats{display:flex;flex-wrap:wrap;gap:18px;margin-top:14px;color:#c5d7e1}.days{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-top:16px}.day{padding:14px 10px;border-radius:16px;background:#17374d;text-align:center}.day small{display:block;color:#a9c1d0}.day strong{display:block;margin:9px 0;font-size:17px}.error{color:#ffd1c7}
-    footer{margin-top:28px;color:#819eaf;font-size:13px}@media(max-width:650px){main{padding-top:32px}.search{flex-direction:column}.search button{padding:16px}.days{grid-template-columns:repeat(2,1fr)}.current{align-items:flex-start}.temp{font-size:52px}}
+    .request{margin-top:24px;padding:26px;border:1px solid #34576b;border-radius:24px;background:#102a3dcf}.request h2{margin:0 0 8px;font-size:25px}.request p{margin:0 0 18px;color:#abc1cf}.request-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.request input,.request textarea{width:100%;padding:14px 15px;border:1px solid #477087;border-radius:13px;background:#102d42;color:white;font:inherit;outline:none}.request textarea{min-height:100px;resize:vertical;margin-top:12px}.request button{margin-top:12px;padding:15px 22px;border:0;border-radius:14px;background:#b7e3f3;color:#092033;font-weight:750;font-size:15px;cursor:pointer}.request-status{margin-top:12px;color:#b8d8e6;min-height:20px}.request-status.error{color:#ffd1c7}.request-grid .wide{grid-column:1/-1}footer{margin-top:28px;color:#819eaf;font-size:13px}@media(max-width:650px){main{padding-top:32px}.search{flex-direction:column}.search button{padding:16px}.days{grid-template-columns:repeat(2,1fr)}.current{align-items:flex-start}.temp{font-size:52px}}
   </style>
 </head>
 <body><main>
@@ -22,6 +22,7 @@
   <p class="sub">Знайдіть місто — перегляньте погоду зараз і прогноз на 7 днів.</p>
   <form class="search" id="form"><input id="city" value="Київ" placeholder="Введіть місто України" aria-label="Місто" /><button>Показати погоду</button></form>
   <section class="panel" id="result" aria-live="polite"><span class="muted">Завантажуємо прогноз…</span></section>
+  <section class="request" id="request"><h2>Залишити заявку</h2><p>Маєте запитання або хочете запропонувати місто? Напишіть нам — повідомлення надійде адміністратору в Telegram.</p><form id="requestForm"><div class="request-grid"><input name="name" placeholder="Ваше ім’я" autocomplete="name" required maxlength="80" /><input name="phone" placeholder="Телефон для зв’язку" type="tel" autocomplete="tel" required maxlength="40" /><input class="wide" name="city" placeholder="Місто" maxlength="80" /><textarea class="wide" name="message" placeholder="Ваше повідомлення" required maxlength="1000"></textarea></div><button type="submit">Надіслати заявку</button><div class="request-status" id="requestStatus" aria-live="polite"></div></form></section>
   <footer>Дані прогнозу: Open-Meteo. Інформація має довідковий характер.</footer>
 </main>
 <script>
@@ -38,4 +39,6 @@ async function load(city){
 }
 $("#form").addEventListener('submit',e=>{e.preventDefault();const city=$("#city").value.trim();if(city)load(city)});
 load('Київ');
+const requestForm=$("#requestForm");
+requestForm.addEventListener("submit",async e=>{e.preventDefault();const status=$("#requestStatus");const button=requestForm.querySelector("button");button.disabled=true;button.textContent="Надсилаємо…";status.className="request-status";status.textContent="";try{const data=Object.fromEntries(new FormData(requestForm).entries());const response=await fetch("/api/request",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Не вдалося надіслати заявку");requestForm.reset();status.textContent="Дякуємо! Заявку надіслано. Ми зв’яжемося з вами.";}catch(err){status.className="request-status error";status.textContent=err.message;}finally{button.disabled=false;button.textContent="Надіслати заявку";}});
 </script></body></html>
