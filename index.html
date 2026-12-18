@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10243a" />
+  <meta name="description" content="Погода в містах України — зараз і прогноз на 7 днів." />
+  <title>Погода України</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;background:#081827;color:#f4f8fc}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 15% 5%,#1c5270 0,transparent 34%),linear-gradient(145deg,#081827,#102b42 65%,#123e50)}
+    main{width:min(920px,calc(100% - 32px));margin:0 auto;padding:54px 0 48px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px}.brand{font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:#a9c8d8}
+    h1{font-size:clamp(36px,7vw,64px);line-height:1.02;margin:34px 0 12px}.sub{color:#b8cbd8;font-size:17px;margin:0 0 30px}
+    .search{display:flex;gap:10px;max-width:640px}.search input{flex:1;min-width:0;padding:17px 18px;border:1px solid #477087;border-radius:16px;background:#102d42;color:white;font-size:16px;outline:none}.search button{border:0;border-radius:16px;padding:0 24px;background:#b7e3f3;color:#092033;font-weight:700;font-size:15px;cursor:pointer}
+    .panel{margin-top:24px;padding:26px;border:1px solid #34576b;border-radius:24px;background:#102a3dcf;backdrop-filter:blur(12px);min-height:150px}.muted{color:#abc1cf}.current{display:flex;justify-content:space-between;align-items:center;gap:20px}.temp{font-size:64px;font-weight:750;letter-spacing:-.06em}.desc{font-size:20px}.stats{display:flex;flex-wrap:wrap;gap:18px;margin-top:14px;color:#c5d7e1}.days{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-top:16px}.day{padding:14px 10px;border-radius:16px;background:#17374d;text-align:center}.day small{display:block;color:#a9c1d0}.day strong{display:block;margin:9px 0;font-size:17px}.error{color:#ffd1c7}
+    footer{margin-top:28px;color:#819eaf;font-size:13px}@media(max-width:650px){main{padding-top:32px}.search{flex-direction:column}.search button{padding:16px}.days{grid-template-columns:repeat(2,1fr)}.current{align-items:flex-start}.temp{font-size:52px}}
+  </style>
+</head>
+<body><main>
+  <div class="top"><div class="brand">☀ Weather Ukraine</div><div class="muted">Безкоштовний прогноз</div></div>
+  <h1>Погода<br>в Україні.</h1>
+  <p class="sub">Знайдіть місто — перегляньте погоду зараз і прогноз на 7 днів.</p>
+  <form class="search" id="form"><input id="city" value="Київ" placeholder="Введіть місто України" aria-label="Місто" /><button>Показати погоду</button></form>
+  <section class="panel" id="result" aria-live="polite"><span class="muted">Завантажуємо прогноз…</span></section>
+  <footer>Дані прогнозу: Open-Meteo. Інформація має довідковий характер.</footer>
+</main>
+<script>
+const labels={0:"Ясно",1:"Переважно ясно",2:"Мінлива хмарність",3:"Хмарно",45:"Туман",48:"Паморозь",51:"Мряка",53:"Мряка",55:"Сильна мряка",61:"Невеликий дощ",63:"Дощ",65:"Сильний дощ",71:"Невеликий сніг",73:"Сніг",75:"Сильний сніг",80:"Зливи",81:"Зливи",82:"Сильні зливи",95:"Гроза",96:"Гроза з градом",99:"Сильна гроза"};
+const icons={0:"☀️",1:"🌤️",2:"⛅",3:"☁️",45:"🌫️",48:"🌫️",51:"🌦️",53:"🌦️",55:"🌧️",61:"🌦️",63:"🌧️",65:"🌧️",71:"🌨️",73:"❄️",75:"❄️",80:"🌦️",81:"🌧️",82:"⛈️",95:"⛈️",96:"⛈️",99:"⛈️"};
+const $=s=>document.querySelector(s);
+async function load(city){
+ const box=$("#result");box.innerHTML='<span class="muted">Шукаємо прогноз для '+city.replace(/[&<>"]/g,'')+'…</span>';
+ try{
+  const r=await fetch('/api/weather?city='+encodeURIComponent(city));const d=await r.json();if(!r.ok)throw new Error(d.error||'Не вдалося отримати прогноз');
+  const c=d.current,days=d.daily;
+  box.innerHTML='<div class="current"><div><div class="muted">'+d.name+', Україна</div><div class="temp">'+Math.round(c.temperature_2m)+'°</div><div class="desc">'+(icons[c.weather_code]||'🌡️')+' '+(labels[c.weather_code]||'Поточна погода')+'</div></div><div class="muted">Відчувається як<br><strong style="font-size:24px;color:#fff">'+Math.round(c.apparent_temperature)+'°</strong></div></div><div class="stats"><span>💨 Вітер: '+Math.round(c.wind_speed_10m)+' км/год</span><span>💧 Вологість: '+c.relative_humidity_2m+'%</span><span>🌧️ Опади: '+c.precipitation+' мм</span></div><div class="days">'+days.time.map((date,i)=>'<div class="day"><small>'+new Date(date+'T12:00:00').toLocaleDateString('uk-UA',{weekday:'short',day:'numeric',month:'short'})+'</small><strong>'+(icons[days.weather_code[i]]||'🌡️')+'</strong><div>'+Math.round(days.temperature_2m_max[i])+'° / '+Math.round(days.temperature_2m_min[i])+'°</div><small>Опади '+Math.round(days.precipitation_probability_max[i]||0)+'%</small></div>').join('')+'</div>';
+ }catch(e){box.innerHTML='<div class="error">'+e.message+'</div>'}
+}
+$("#form").addEventListener('submit',e=>{e.preventDefault();const city=$("#city").value.trim();if(city)load(city)});
+load('Київ');
+</script></body></html>
